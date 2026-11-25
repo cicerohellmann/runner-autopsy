@@ -122,7 +122,7 @@ test_evidence() {
       grep -E '^[0-9:]+ finished ' "$f" | tail -n 1 | grep -q ' | SKIPPED$' || continue
     fi
     {
-      echo "## $(basename "$f" .log)"
+      echo "## $(basename "$f" .log) (the last started test was running, or the one after it if the JVM died within a moment)"
       tail -n 8 "$f"
       echo
     } >> "$OUT/tests-running-at-crash.txt"

@@ -1,0 +1,40 @@
+name: Time limit
+
+# A job that runs into its time limit: does the collect step still run, and are the thread dumps in the artifact?
+# The first job is cancelled by design; the second one says whether its artifact arrived.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  hang:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./setup
+        with:
+          hang-dump-after-minutes: 1
+      - run: gradle test --console=plain
+        working-directory: prove
+        env:
+          CRASH: hang
+      - uses: ./collect
+        if: always()
+        with:
+          name: time-limit
+
+  check:
+    needs: hang
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - run: |
+          ls -R artifacts
+          compgen -G "artifacts/runner-autopsy-time-limit-*/threads-pid*-round1.txt" > /dev/null
+          compgen -G "artifacts/runner-autopsy-time-limit-*/tests-running-at-crash.txt" > /dev/null

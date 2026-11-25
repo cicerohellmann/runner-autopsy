@@ -1,0 +1,8 @@
+// Only here to get a Kotlin compile daemon started, so that it can be crashed.
+plugins {
+    id 'org.jetbrains.kotlin.jvm' version '2.2.20'
+}
+
+repositories {
+    mavenCentral()
+}

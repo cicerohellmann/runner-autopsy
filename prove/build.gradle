@@ -1,4 +1,7 @@
 // A tiny project whose only job is to crash on purpose, one way per value of the CRASH variable.
+import javax.inject.Inject
+import org.gradle.workers.WorkerExecutor
+
 plugins {
     id 'java'
 }
@@ -13,7 +16,32 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+def crash = System.getenv('CRASH') ?: ''
+
 test {
     useJUnitPlatform()
     maxHeapSize = '128m'
+    inputs.property('crash', crash)
+    if (crash == 'internal') {
+        jvmArgs '-XX:+UnlockDiagnosticVMOptions', '-XX:AbortVMOnException=crash.InternalBoom'
+    }
+    if (crash == 'native-oom') {
+        jvmArgs '-XX:NativeMemoryTracking=summary', '-XX:MallocLimit=512m'
+    }
+    if (crash == 'metaspace-oom') {
+        jvmArgs '-XX:MaxMetaspaceSize=64m'
+    }
 }
+
+// A crash in a Gradle worker process that is not a test JVM, like the ones lint or annotation processors run in.
+abstract class CrashWorker extends DefaultTask {
+    @Inject
+    abstract WorkerExecutor getWorkerExecutor()
+
+    @TaskAction
+    void crash() {
+        workerExecutor.processIsolation().submit(CrashWorkAction) {}
+    }
+}
+
+tasks.register('crashWorker', CrashWorker)

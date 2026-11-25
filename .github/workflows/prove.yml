@@ -1,7 +1,7 @@
 name: Prove
 
-# Forces every kind of crash on a real runner and checks that the expected reports end up in the artifact.
-# A red entry is a kind of crash that is not covered yet.
+# Forces every kind of failure on a real runner and checks that the expected reports end up in the artifact.
+# A red entry is a kind of failure that is not covered yet.
 on:
   push:
   pull_request:
@@ -18,23 +18,79 @@ jobs:
         include:
           - kind: abort
             expect: native-backtrace-pid*.txt core-info-pid*.txt tests-running-at-crash.txt runner-monitor.log
+            grep: tests-running-at-crash.txt::started crash.CrashTest.abort\(\)
           - kind: segv
             expect: hs_err_pid*.log native-backtrace-pid*.txt tests-running-at-crash.txt
+            grep: tests-running-at-crash.txt::started crash.CrashTest.segv\(\)
+          - kind: sigill
+            expect: hs_err_pid*.log native-backtrace-pid*.txt
+          - kind: sigfpe
+            expect: hs_err_pid*.log native-backtrace-pid*.txt
+          - kind: internal
+            expect: hs_err_pid*.log
+            grep: hs_err_pid*.log::Internal Error
+          - kind: native-stack
+            expect: hs_err_pid*.log
+            grep: hs_err_pid*.log::crash_NativeCrash_overflow
+          - kind: native-oom
+            expect: hs_err_pid*.log
+            grep: hs_err_pid*.log::MallocLimit
           - kind: kill
             expect: tests-running-at-crash.txt runner-dmesg.txt runner-journal.txt
+            grep: tests-running-at-crash.txt::started crash.CrashTest.kill\(\)
           - kind: halt
             expect: tests-running-at-crash.txt
+            grep: tests-running-at-crash.txt::started crash.CrashTest.halt\(\)
           - kind: exit
             expect: tests-running-at-crash.txt
+            grep: tests-running-at-crash.txt::started crash.CrashTest.exit\(\)
           - kind: heap-oom
             expect: prove__TEST-*.xml *.hprof.gz
+          - kind: metaspace-oom
+            expect: prove__TEST-*.xml
+            grep: prove__TEST-*.xml::Metaspace
+          - kind: fd-exhausted
+            expect: prove__TEST-*.xml runner-info.txt
+            grep: prove__TEST-*.xml::Too many open files
           - kind: hang
             expect: threads-pid*-round1.txt tests-running-at-crash.txt
+            grep: tests-running-at-crash.txt::started crash.CrashTest.hang\(\)
           - kind: fail
             expect: prove__TEST-*.xml
           - kind: native-tool
             run: bash -c 'kill -SEGV $$'
             expect: native-backtrace-pid*.txt core-info-pid*.txt
+          # A real out-of-memory kill by the kernel, inside a memory-limited scope so that the runner survives.
+          - kind: oom-kill
+            run: sudo systemd-run --scope -q -p MemoryMax=64M -p MemorySwapMax=0 python3 -c "x = b'x' * (512 * 1024 * 1024)"
+            expect: runner-dmesg.txt runner-monitor.log
+            grep: runner-dmesg.txt::Killed process
+          - kind: disk-full
+            run: |
+              sudo mkdir -p /mnt/small
+              sudo mount -t tmpfs -o size=8M tmpfs /mnt/small
+              sudo dd if=/dev/zero of=/mnt/small/fill bs=1M count=64
+            expect: runner-info.txt
+            grep: runner-info.txt::100% /mnt/small
+          - kind: gradle-daemon
+            run: |
+              gradle help --console=plain
+              pkill -SEGV -f GradleDaemon
+              sleep 15
+              exit 1
+            expect: hs_err_pid*.log native-backtrace-pid*.txt gradle-daemon-*.log
+          - kind: gradle-worker
+            run: gradle crashWorker --console=plain
+            expect: hs_err_pid*.log native-backtrace-pid*.txt
+          - kind: kotlin-daemon
+            dir: prove-kotlin
+            gradle: 8.14.3
+            run: |
+              gradle compileKotlin --console=plain
+              pkill -SEGV -f KotlinCompileDaemon
+              sleep 15
+              exit 1
+            expect: hs_err_pid*.log native-backtrace-pid*.txt
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +98,24 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.gradle
+        with:
+          gradle-version: ${{ matrix.gradle }}
+          cache-disabled: true
+
+      - name: Build the native crash library
+        run: |
+          gcc -shared -fPIC -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -o "$RUNNER_TEMP/libcrash.so" prove/native/crash.c
+          echo "CRASH_LIB=$RUNNER_TEMP/libcrash.so" >> "$GITHUB_ENV"
+
+      - name: Runner facts
+        run: |
+          gradle --version | grep -E '^Gradle' || true
+          echo "open files limit: $(ulimit -n) / $(ulimit -Hn)"
+          for service in systemd-oomd earlyoom; do echo "$service: $(systemctl is-active $service)"; done
+          cat /proc/sys/kernel/core_pattern
 
       - uses: ./setup
         with:
@@ -51,7 +125,7 @@ jobs:
       - name: Crash
         continue-on-error: true
         timeout-minutes: 4
-        working-directory: prove
+        working-directory: ${{ matrix.dir || 'prove' }}
         env:
           CRASH: ${{ matrix.kind }}
         run: ${{ matrix.run || 'gradle test --console=plain' }}
@@ -67,16 +141,27 @@ jobs:
         env:
           DIR: ${{ steps.collect.outputs.dir }}
           EXPECT: ${{ matrix.expect }}
+          GREP: ${{ matrix.grep }}
+          KIND: ${{ matrix.kind }}
         run: |
           missing=0
           for pattern in $EXPECT; do
             if compgen -G "$DIR/$pattern" > /dev/null; then
               echo "found    $pattern"
             else
-              echo "::error::${{ matrix.kind }}: no $pattern in the reports"
+              echo "::error::$KIND: no $pattern in the reports"
               missing=1
             fi
           done
+          while IFS= read -r check; do
+            [ -n "$check" ] || continue
+            if grep -qE "${check#*::}" "$DIR"/${check%%::*} 2>/dev/null; then
+              echo "found    '${check#*::}' in ${check%%::*}"
+            else
+              echo "::error::$KIND: '${check#*::}' not in ${check%%::*}"
+              missing=1
+            fi
+          done <<< "$GREP"
           for f in tests-running-at-crash.txt summary.txt; do
             if [ -f "$DIR/$f" ]; then echo "--- $f"; cat "$DIR/$f"; fi
           done
