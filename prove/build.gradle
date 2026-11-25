@@ -26,7 +26,7 @@ test {
         jvmArgs '-XX:+UnlockDiagnosticVMOptions', '-XX:AbortVMOnException=crash.InternalBoom'
     }
     if (crash == 'native-oom') {
-        jvmArgs '-XX:NativeMemoryTracking=summary', '-XX:MallocLimit=512m'
+        jvmArgs '-XX:+UnlockDiagnosticVMOptions', '-XX:NativeMemoryTracking=summary', '-XX:MallocLimit=512m'
     }
     if (crash == 'metaspace-oom') {
         jvmArgs '-XX:MaxMetaspaceSize=64m'

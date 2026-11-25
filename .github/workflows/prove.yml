@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         include:
           - kind: abort
@@ -29,9 +30,10 @@ jobs:
           - kind: internal
             expect: hs_err_pid*.log
             grep: hs_err_pid*.log::Internal Error
+          # The JVM cannot write a crash log here: its signal handler has no stack left. Only the core dump tells.
           - kind: native-stack
-            expect: hs_err_pid*.log
-            grep: hs_err_pid*.log::crash_NativeCrash_overflow
+            expect: native-backtrace-pid*.txt tests-running-at-crash.txt
+            grep: native-backtrace-pid*.txt::Java_crash_NativeCrash_overflow
           - kind: native-oom
             expect: hs_err_pid*.log
             grep: hs_err_pid*.log::MallocLimit
@@ -46,9 +48,10 @@ jobs:
             grep: tests-running-at-crash.txt::started crash.CrashTest.exit\(\)
           - kind: heap-oom
             expect: prove__TEST-*.xml *.hprof.gz
+          # The test process cannot report the failure any more, so there is no test report: the Gradle daemon log names it.
           - kind: metaspace-oom
-            expect: prove__TEST-*.xml
-            grep: prove__TEST-*.xml::Metaspace
+            expect: tests-running-at-crash.txt gradle-daemon-*.log
+            grep: gradle-daemon-*.log::OutOfMemoryError. Metaspace
           - kind: fd-exhausted
             expect: prove__TEST-*.xml runner-info.txt
             grep: prove__TEST-*.xml::Too many open files
@@ -109,6 +112,18 @@ jobs:
         run: |
           gcc -shared -fPIC -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -o "$RUNNER_TEMP/libcrash.so" prove/native/crash.c
           echo "CRASH_LIB=$RUNNER_TEMP/libcrash.so" >> "$GITHUB_ENV"
+
+      # Maven Central limits requests from the shared addresses of hosted runners, so download before the proof starts.
+      # Without a daemon: a daemon started here would be reused later, without the settings of the setup step.
+      - name: Download dependencies
+        if: ${{ !matrix.dir }}
+        working-directory: prove
+        run: |
+          for attempt in 1 2 3 4 5; do
+            gradle testClasses --no-daemon --console=plain -q && exit 0
+            sleep $((attempt * 30))
+          done
+          exit 1
 
       - name: Runner facts
         run: |

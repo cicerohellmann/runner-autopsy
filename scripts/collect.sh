@@ -68,7 +68,7 @@ jvm_crash_logs() {
   find . \( -path ./.git -o -path ./.gradle -o -name node_modules \) -prune -o \
     \( -name 'hs_err_pid*.log' -o -name 'replay_pid*.log' \) -type f "${newer[@]}" -print \
     | while IFS= read -r f; do flat "$f"; done
-  find "$ROOT/jvm" /tmp "$HOME/.gradle/daemon" "$HOME/.kotlin" -maxdepth 3 -type f \
+  find "$ROOT/jvm" /tmp "$HOME/.gradle/daemon" "$HOME/.gradle/workers" "$HOME/.kotlin" -maxdepth 3 -type f \
     \( -name 'hs_err_pid*.log' -o -name 'replay_pid*.log' \) "${newer[@]}" 2>/dev/null \
     | sort -u | while IFS= read -r f; do cp "$f" "$OUT/$(basename "$f")"; done
   # Heap dumps exist only when setup ran with heap-dumps: true.
