@@ -1,0 +1,60 @@
+name: Runner autopsy - collect
+description: >
+  Collects what a failed step left behind into one flat artifact: JVM crash logs, backtraces read from core dumps,
+  failing test results, the tests running at a crash and the state of the runner.
+  Only files written since the previous call are collected, so each failed step can get its own artifact.
+
+inputs:
+  name:
+    description: Name of the failed step, used in the artifact name. Must be unique within the run.
+    default: job
+  log:
+    description: File the failed step wrote its console output to, if any.
+    default: ''
+  keep-cores:
+    description: Upload the compressed core dumps too. They are large and can contain secrets.
+    default: 'false'
+  retention-days:
+    description: Days the artifact is kept.
+    default: '7'
+
+outputs:
+  dir:
+    description: Folder the reports were collected into.
+    value: ${{ steps.collect.outputs.dir }}
+  artifact-url:
+    description: URL of the uploaded artifact.
+    value: ${{ steps.upload.outputs.artifact-url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Collect crash reports
+      id: collect
+      shell: bash
+      env:
+        OUT: ${{ runner.temp }}/runner-autopsy-${{ inputs.name }}
+        LOG: ${{ inputs.log }}
+        KEEP_CORES: ${{ inputs.keep-cores }}
+      run: |
+        bash "$GITHUB_ACTION_PATH/../scripts/collect.sh" || true
+        echo "dir=$OUT" >> "$GITHUB_OUTPUT"
+
+    - name: Upload crash reports
+      id: upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: runner-autopsy-${{ inputs.name }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/runner-autopsy-${{ inputs.name }}/
+        if-no-files-found: ignore
+        retention-days: ${{ inputs.retention-days }}
+
+    - name: Link crash reports
+      if: steps.upload.outputs.artifact-url != ''
+      shell: bash
+      env:
+        ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        NAME: ${{ inputs.name }}
+      run: |
+        echo "Crash reports for $NAME: [runner-autopsy-$NAME]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+        echo "::notice title=Crash reports for $NAME::$ARTIFACT_URL"

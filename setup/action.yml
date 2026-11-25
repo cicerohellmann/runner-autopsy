@@ -1,0 +1,26 @@
+name: Runner autopsy - setup
+description: >
+  Prepares a Linux runner so that crashes leave evidence behind: core dumps, JVM crash logs, runner load over time
+  and the tests that were running. Use the collect action after the steps that can fail.
+
+inputs:
+  heap-dumps:
+    description: Let JVMs write a heap dump on OutOfMemoryError. Heap dumps are large and can contain secrets.
+    default: 'false'
+  hang-dump-after-minutes:
+    description: Take thread dumps of all running JVMs after this many minutes, to see where a hanging job is stuck. Empty disables it.
+    default: ''
+  monitor-interval:
+    description: Seconds between two samples of the runner monitor.
+    default: '15'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up runner autopsy
+      shell: bash
+      env:
+        HEAP_DUMPS: ${{ inputs.heap-dumps }}
+        HANG_MINUTES: ${{ inputs.hang-dump-after-minutes }}
+        MONITOR_INTERVAL: ${{ inputs.monitor-interval }}
+      run: bash "$GITHUB_ACTION_PATH/../scripts/setup.sh"

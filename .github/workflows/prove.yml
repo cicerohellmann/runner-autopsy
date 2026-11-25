@@ -1,0 +1,83 @@
+name: Prove
+
+# Forces every kind of crash on a real runner and checks that the expected reports end up in the artifact.
+# A red entry is a kind of crash that is not covered yet.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  prove:
+    name: ${{ matrix.kind }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: abort
+            expect: native-backtrace-pid*.txt core-info-pid*.txt tests-running-at-crash.txt runner-monitor.log
+          - kind: segv
+            expect: hs_err_pid*.log native-backtrace-pid*.txt tests-running-at-crash.txt
+          - kind: kill
+            expect: tests-running-at-crash.txt runner-dmesg.txt runner-journal.txt
+          - kind: halt
+            expect: tests-running-at-crash.txt
+          - kind: exit
+            expect: tests-running-at-crash.txt
+          - kind: heap-oom
+            expect: prove__TEST-*.xml *.hprof.gz
+          - kind: hang
+            expect: threads-pid*-round1.txt tests-running-at-crash.txt
+          - kind: fail
+            expect: prove__TEST-*.xml
+          - kind: native-tool
+            run: bash -c 'kill -SEGV $$'
+            expect: native-backtrace-pid*.txt core-info-pid*.txt
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: ./setup
+        with:
+          heap-dumps: true
+          hang-dump-after-minutes: 1
+
+      - name: Crash
+        continue-on-error: true
+        timeout-minutes: 4
+        working-directory: prove
+        env:
+          CRASH: ${{ matrix.kind }}
+        run: ${{ matrix.run || 'gradle test --console=plain' }}
+
+      - uses: ./collect
+        id: collect
+        if: always()
+        with:
+          name: ${{ matrix.kind }}
+
+      - name: Check the reports
+        if: always()
+        env:
+          DIR: ${{ steps.collect.outputs.dir }}
+          EXPECT: ${{ matrix.expect }}
+        run: |
+          missing=0
+          for pattern in $EXPECT; do
+            if compgen -G "$DIR/$pattern" > /dev/null; then
+              echo "found    $pattern"
+            else
+              echo "::error::${{ matrix.kind }}: no $pattern in the reports"
+              missing=1
+            fi
+          done
+          for f in tests-running-at-crash.txt summary.txt; do
+            if [ -f "$DIR/$f" ]; then echo "--- $f"; cat "$DIR/$f"; fi
+          done
+          exit $missing

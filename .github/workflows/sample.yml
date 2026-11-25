@@ -1,0 +1,49 @@
+name: Sample
+
+# What a repository that uses runner-autopsy looks like: the two lines and nothing else.
+# The jobs crash on purpose; the last job checks that each crash left an artifact.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: cicerohellmann/runner-autopsy/setup@main
+      - run: bash -c 'kill -SEGV $$'
+      - uses: cicerohellmann/runner-autopsy/collect@main
+        if: failure()
+        with:
+          name: sample-native
+
+  gradle:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cicerohellmann/runner-autopsy/setup@main
+      - run: gradle test --console=plain
+        working-directory: prove
+        env:
+          CRASH: abort
+      - uses: cicerohellmann/runner-autopsy/collect@main
+        if: failure()
+        with:
+          name: sample-gradle
+
+  check:
+    needs: [native, gradle]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - run: |
+          ls -R artifacts
+          compgen -G "artifacts/runner-autopsy-sample-native-*/native-backtrace-pid*.txt" > /dev/null
+          compgen -G "artifacts/runner-autopsy-sample-gradle-*/native-backtrace-pid*.txt" > /dev/null
+          compgen -G "artifacts/runner-autopsy-sample-gradle-*/tests-running-at-crash.txt" > /dev/null
