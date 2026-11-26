@@ -5,23 +5,30 @@ Crash evidence from Linux CI runners.
 When a CI job crashes on a hosted Linux runner, the machine is gone before anyone can look at it.
 These two GitHub Actions make the runner keep the evidence and upload it as one flat artifact.
 
-> **Status: nothing in this repository has run on a runner yet.** The [Prove workflow](.github/workflows/prove.yml)
-> forces each kind of crash and checks the artifact. Until its entries are green, treat every claim below as intended behaviour.
+> **Status:** 21 of the 26 kinds of failure in [COVERAGE.md](COVERAGE.md) are proven: the [Prove workflow](.github/workflows/prove.yml)
+> forced each of them on a GitHub-hosted `ubuntu-24.04` runner and found the evidence in the artifact
+> ([the run](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683)). The other five are listed with the reason they are not.
+> Proven with Temurin 21 and Gradle; other runners, JDKs and build tools have not been tried.
 
 ## Use it
 
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: cicerohellmann/runner-autopsy/setup@main      # before the steps that can crash
+  - uses: cicerohellmann/runner-autopsy/setup@v1      # before the steps that can crash
 
   - run: ./gradlew test
 
-  - uses: cicerohellmann/runner-autopsy/collect@main    # after them
+  - uses: cicerohellmann/runner-autopsy/collect@v1    # after them
     if: failure()
 ```
 
-Nothing in the repository's build has to change. Linux runners only; on other systems `setup` prints a warning and does nothing.
+Nothing in the repository's build has to change. The [Sample workflow](.github/workflows/sample.yml) is exactly this, with a crash in the middle
+([a run](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505437)).
+
+Use `if: always()` instead of `if: failure()` if the job can run into its time limit: `collect` then still runs and uploads.
+
+ Linux runners only; on other systems `setup` prints a warning and does nothing.
 
 To get one artifact per failing step, call `collect` after each of them with a different `name`. Each call only collects what was written since the previous one.
 
@@ -31,14 +38,14 @@ To get one artifact per failing step, call `collect` after each of them with a d
 |---|---|
 | `native-backtrace-pid<N>.txt` | gdb backtrace of every process that dumped core: signal, crashing thread, registers, libraries, all threads |
 | `core-info-pid<N>.txt` | Command line, working directory, limits and memory map of that process, read while it was dying |
-| `hs_err_pid<N>.log`, `replay_pid<N>.log` | Crash logs of any JVM in the job |
+| `hs_err_pid<N>.log`, `replay_pid<N>.log` | Crash logs of any JVM in the job: test JVMs, Gradle daemon and workers, Kotlin daemon |
 | `tests-running-at-crash.txt` | Last test events of every Gradle test task that never finished |
 | `<module>__TEST-*.xml` | JUnit reports that contain a failure (Gradle and Maven layouts) |
 | `threads-pid<N>-round<R>.txt` | Thread dumps of all JVMs, if `hang-dump-after-minutes` is set |
 | `java_pid<N>.hprof.gz` | Heap dump on `OutOfMemoryError`, if `heap-dumps` is on |
 | `runner-info.txt`, `runner-monitor.log` | The machine at the failure, and its load and biggest processes every 15 seconds |
 | `runner-dmesg.txt`, `runner-journal.txt` | Kernel and system log: out-of-memory kills, segfault lines |
-| `gradle-daemon-*.log`, `kotlin-daemon.*.log` | End of the build daemon logs |
+| `gradle-daemon-*.log`, `kotlin-daemon.*.log` | End of the build daemon logs. Names an `OutOfMemoryError` or a failed download when there is no test report |
 | `console-output.log`, `summary.txt` | Output of the failed step, if it was written to a file and passed as `log` |
 
 ## Inputs
@@ -63,13 +70,23 @@ To get one artifact per failing step, call `collect` after each of them with a d
 ## How it works
 
 - **Core dumps** go through a kernel pipe handler, so no step has to run `ulimit -c unlimited`. Needs `sudo`; does not work inside container jobs.
-- **JVM crash logs** are redirected with `JAVA_TOOL_OPTIONS`, which every JVM of the later steps inherits. Each JVM prints a `Picked up JAVA_TOOL_OPTIONS` line.
+- **JVM crash logs** are redirected with `JAVA_TOOL_OPTIONS`, which every JVM of the later steps inherits. Each JVM prints a `Picked up JAVA_TOOL_OPTIONS` line. JVMs that write their crash log elsewhere, like Gradle workers, are found in the workspace and the Gradle and Kotlin folders.
 - **Running tests** are logged by a Gradle init script placed in the Gradle user home.
 - **Runner monitor and hang watchdog** are background processes started by `setup`.
 
-## What it does not catch yet
+## Limits
 
-[PLUG-AND-PLAY.md](PLUG-AND-PLAY.md) lists what works with the two lines alone, what needs a setting and what cannot work this way. [COVERAGE.md](COVERAGE.md) is the checklist of every kind of failure, with a box that is ticked once the Prove workflow has shown it is caught. Each entry also has an issue. Known holes: a runner that disappears, jobs killed at their time limit without `hang-dump-after-minutes`, and build tools other than Gradle for the running test.
+Found while proving it:
+
+- **No JVM crash log for a native stack overflow.** The JVM cannot write one; the core backtrace is the evidence.
+- **No test report when the heap or the metaspace runs out.** The test process can no longer write one. The running test, the daemon log and, if switched on, the heap dump are the evidence.
+- **The running test can be off by one.** Gradle learns about a started test with a small delay, so a JVM that dies within a moment of a test starting is blamed on the test before it.
+- **The running test is Gradle only.** Other build tools each need their own hook.
+- **A self-inflicted kill leaves nothing in the kernel log.** Only a real out-of-memory kill is logged there.
+
+Not caught: a crash inside the JIT compiler and a kill by a userspace out-of-memory daemon could not be forced, a lost runner leaves no step to upload anything, the same crash is not recognised across runs, and the console output of the failed step is only collected when the step writes it to a file and passes it as `log`. Does not work in container jobs or without `sudo`.
+
+[COVERAGE.md](COVERAGE.md) has every kind of failure with a link to the job that proved it. [PLUG-AND-PLAY.md](PLUG-AND-PLAY.md) lists what works with the two lines alone and what needs a setting.
 
 ## Prove a kind of crash
 

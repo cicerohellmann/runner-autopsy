@@ -28,7 +28,7 @@ Make the runner keep the evidence of a crash and hand it over as one artifact, *
 | Thread dumps of a hanging job | Watchdog started by `setup`, but the user has to say after how many minutes. |
 | **Cannot, or only with a setting** | |
 | A runner that disappears | No step runs afterwards. Evidence would have to be sent off the machine during the job, which needs a destination and credentials. |
-| A job killed at its time limit | `collect` does not run. Only what the watchdog wrote earlier could be saved, and only if a later step still runs. |
+| A job killed at its time limit | Works, but only if `collect` runs with `if: always()` and `hang-dump-after-minutes` is set. |
 | Console output of the failed step | A step cannot read another step's output. The step has to write it to a file, or it has to be fetched through the API after the job. |
 | Container jobs and runners without `sudo` | The core handler cannot be installed. |
 | The running test for Maven, Bazel, pytest and others | Each build tool needs its own hook. |

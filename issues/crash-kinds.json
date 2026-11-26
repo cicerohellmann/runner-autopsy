@@ -10,7 +10,14 @@
     "prior": "senzing-factory/github-action-core-dumps, itamarst/gha-upload-cores",
     "plug": "yes",
     "plug_note": "Core backtrace and the running test, with no settings.",
-    "issue": 1
+    "issue": 1,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "abort",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463979"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -23,7 +30,14 @@
     "prior": "camunda/camunda pull request 67575",
     "plug": "yes",
     "plug_note": "Crash log and core backtrace, with no settings.",
-    "issue": 2
+    "issue": 2,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "segv",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463984"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -37,7 +51,18 @@
     "prior": "Same pattern as SIGSEGV",
     "plug": "yes",
     "plug_note": "Same mechanism as invalid memory access.",
-    "issue": 3
+    "issue": 3,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "sigill",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464020"
+      },
+      {
+        "kind": "sigfpe",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464031"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -51,7 +76,14 @@
     "plug": "yes",
     "plug_note": "The JVM writes the crash log to our folder by itself.",
     "issue": 4,
-    "limits": "A failure inside the garbage collector is not forced; it takes the same path as the forced internal error."
+    "limits": "A failure inside the garbage collector is not forced; it takes the same path as the forced internal error.",
+    "proven": true,
+    "proof": [
+      {
+        "kind": "internal",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464322"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -63,7 +95,9 @@
     "plug": "yes",
     "plug_note": "Crash and replay logs go to our folder by themselves.",
     "issue": 5,
-    "unproven": "Cannot be forced on demand: no JVM setting makes the compiler thread crash, and a signal sent from outside lands on another thread. The crash and replay logs take the same path as the internal JVM error, which is proven."
+    "unproven": "Cannot be forced on demand: no JVM setting makes the compiler thread crash, and a signal sent from outside lands on another thread. The crash and replay logs take the same path as the internal JVM error, which is proven.",
+    "proven": false,
+    "proof": []
   },
   {
     "group": "test-jvm",
@@ -76,7 +110,14 @@
     "prior": "Same pattern as SIGSEGV",
     "plug": "yes",
     "plug_note": "Core backtrace and the running test, with no settings.",
-    "issue": 6
+    "issue": 6,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "native-stack",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464055"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -90,7 +131,14 @@
     "plug": "yes",
     "plug_note": "Crash log plus memory samples of the runner.",
     "issue": 7,
-    "limits": "Forced with a limit on native allocations inside the JVM. A failing mmap of the whole machine is not forced."
+    "limits": "Forced with a limit on native allocations inside the JVM. A failing mmap of the whole machine is not forced.",
+    "proven": true,
+    "proof": [
+      {
+        "kind": "native-oom",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464150"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -103,7 +151,14 @@
     "prior": "None found",
     "plug": "setting",
     "plug_note": "The running test and the daemon log need nothing. The heap dump needs `heap-dumps: true`, because it is large and can contain secrets.",
-    "issue": 8
+    "issue": 8,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "heap-oom",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464133"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -117,7 +172,14 @@
     "plug": "yes",
     "plug_note": "The running test and the end of the Gradle daemon log.",
     "issue": 9,
-    "limits": "The thread limit is not forced."
+    "limits": "The thread limit is not forced.",
+    "proven": true,
+    "proof": [
+      {
+        "kind": "metaspace-oom",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464043"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -132,7 +194,18 @@
     "plug": "yes",
     "plug_note": "Kernel log, memory samples and the running test. The process itself leaves nothing.",
     "issue": 10,
-    "limits": "The kernel kill is forced on a small process inside a memory-limited scope, so that the runner survives. For a JVM, only the kill signal is forced, not the memory shortage."
+    "limits": "The kernel kill is forced on a small process inside a memory-limited scope, so that the runner survives. For a JVM, only the kill signal is forced, not the memory shortage.",
+    "proven": true,
+    "proof": [
+      {
+        "kind": "oom-kill",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464201"
+      },
+      {
+        "kind": "kill",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463988"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -144,7 +217,9 @@
     "plug": "yes",
     "plug_note": "Read from the system journal.",
     "issue": 11,
-    "unproven": "Cannot be forced on a GitHub-hosted runner: neither systemd-oomd nor earlyoom is running there (checked in the Prove workflow, step \"Runner facts\"). The system journal is collected, which is where such a kill would be logged."
+    "unproven": "Cannot be forced on a GitHub-hosted runner: neither systemd-oomd nor earlyoom is running there (checked in the Prove workflow, step \"Runner facts\"). The system journal is collected, which is where such a kill would be logged.",
+    "proven": false,
+    "proof": []
   },
   {
     "group": "test-jvm",
@@ -158,7 +233,18 @@
     "prior": "None found",
     "plug": "yes",
     "plug_note": "The running test names the culprit. Gradle only.",
-    "issue": 12
+    "issue": 12,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "halt",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463970"
+      },
+      {
+        "kind": "exit",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464080"
+      }
+    ]
   },
   {
     "group": "test-jvm",
@@ -171,7 +257,14 @@
     "prior": "Apache Kafka CI (mumrah.substack.com/p/build-timeouts)",
     "plug": "setting",
     "plug_note": "Needs `hang-dump-after-minutes`, because only the user knows how long the job should take.",
-    "issue": 13
+    "issue": 13,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "hang",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464087"
+      }
+    ]
   },
   {
     "group": "other-process",
@@ -184,7 +277,14 @@
     "prior": "None found",
     "plug": "yes",
     "plug_note": "The daemon inherits the crash-log folder; the end of its log is collected.",
-    "issue": 14
+    "issue": 14,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "gradle-daemon",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925466109"
+      }
+    ]
   },
   {
     "group": "other-process",
@@ -197,7 +297,14 @@
     "prior": "None found",
     "plug": "yes",
     "plug_note": "Same as the Gradle daemon.",
-    "issue": 15
+    "issue": 15,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "kotlin-daemon",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925466390"
+      }
+    ]
   },
   {
     "group": "other-process",
@@ -210,7 +317,14 @@
     "prior": "None found",
     "plug": "yes",
     "plug_note": "Workers write their crash log to their own folder in the Gradle user home, where it is found; the core handler catches them like any process.",
-    "issue": 16
+    "issue": 16,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "gradle-worker",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925466440"
+      }
+    ]
   },
   {
     "group": "other-process",
@@ -223,7 +337,14 @@
     "prior": "senzing-factory/github-action-core-dumps",
     "plug": "yes",
     "plug_note": "The core handler catches every process on the machine, not only JVMs.",
-    "issue": 17
+    "issue": 17,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "native-tool",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464056"
+      }
+    ]
   },
   {
     "group": "machine",
@@ -237,7 +358,14 @@
     "plug": "yes",
     "plug_note": "Disk usage is sampled over time and recorded at the failure.",
     "issue": 18,
-    "limits": "Forced on a small extra file system. Filling the disk of the runner itself is not forced, because the collection then has nowhere to write."
+    "limits": "Forced on a small extra file system. Filling the disk of the runner itself is not forced, because the collection then has nowhere to write.",
+    "proven": true,
+    "proof": [
+      {
+        "kind": "disk-full",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463958"
+      }
+    ]
   },
   {
     "group": "machine",
@@ -251,7 +379,14 @@
     "plug": "yes",
     "plug_note": "Limits and system-wide counts are recorded at the failure.",
     "issue": 19,
-    "limits": "Forced for file handles of one process. Process and thread limits are not forced."
+    "limits": "Forced for file handles of one process. Process and thread limits are not forced.",
+    "proven": true,
+    "proof": [
+      {
+        "kind": "fd-exhausted",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464116"
+      }
+    ]
   },
   {
     "group": "machine",
@@ -265,7 +400,14 @@
     "plug": "setting",
     "plug_note": "Thread dumps need `hang-dump-after-minutes`, and `collect` must run with `if: always()`.",
     "issue": 20,
-    "limits": "Proven for the time limit of a job. A cancellation by a user is not forced."
+    "limits": "Proven for the time limit of a job. A cancellation by a user is not forced.",
+    "proven": true,
+    "proof": [
+      {
+        "kind": "time-limit",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505398/job/139929591381"
+      }
+    ]
   },
   {
     "group": "machine",
@@ -277,7 +419,9 @@
     "plug": "no",
     "plug_note": "No step runs after the runner is gone. Evidence would have to be sent to storage during the job, which needs a destination and credentials.",
     "issue": 21,
-    "unproven": "Cannot be forced without losing the proof with it, and cannot be plug and play: no step runs after the runner is gone, so evidence would have to be sent to storage during the job, which needs a destination and credentials."
+    "unproven": "Cannot be forced without losing the proof with it, and cannot be plug and play: no step runs after the runner is gone, so evidence would have to be sent to storage during the job, which needs a destination and credentials.",
+    "proven": false,
+    "proof": []
   },
   {
     "group": "machine",
@@ -291,7 +435,14 @@
     "plug": "yes",
     "plug_note": "The end of the Gradle daemon log is collected. Gradle only.",
     "issue": 22,
-    "limits": "Gradle only. For other tools the evidence is in the console output of the failed step."
+    "limits": "Gradle only. For other tools the evidence is in the console output of the failed step.",
+    "proven": true,
+    "proof": [
+      {
+        "kind": "download-failure",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925466382"
+      }
+    ]
   },
   {
     "group": "cross-cutting",
@@ -310,7 +461,34 @@
     "plug": "yes",
     "plug_note": "Gradle only. Other build tools each need their own hook.",
     "issue": 23,
-    "limits": "Gradle only. A JVM that dies within a moment of a test starting is blamed on the test before it, because Gradle learns about a started test with a small delay."
+    "limits": "Gradle only. A JVM that dies within a moment of a test starting is blamed on the test before it, because Gradle learns about a started test with a small delay.",
+    "proven": true,
+    "proof": [
+      {
+        "kind": "abort",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463979"
+      },
+      {
+        "kind": "segv",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463984"
+      },
+      {
+        "kind": "kill",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463988"
+      },
+      {
+        "kind": "halt",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463970"
+      },
+      {
+        "kind": "exit",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464080"
+      },
+      {
+        "kind": "hang",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464087"
+      }
+    ]
   },
   {
     "group": "cross-cutting",
@@ -322,7 +500,9 @@
     "plug": "no",
     "plug_note": "Needs somewhere to remember earlier crashes between runs.",
     "issue": 24,
-    "unproven": "Not implemented, and cannot be plug and play: it needs somewhere to remember earlier crashes between runs."
+    "unproven": "Not implemented, and cannot be plug and play: it needs somewhere to remember earlier crashes between runs.",
+    "proven": false,
+    "proof": []
   },
   {
     "group": "cross-cutting",
@@ -334,7 +514,9 @@
     "plug": "no",
     "plug_note": "The step has to write its output to a file and pass it as `log`.",
     "issue": 25,
-    "unproven": "Cannot be plug and play: a step cannot read the output of another step. The step has to write its output to a file and pass it as `log`, which is a change to the host workflow."
+    "unproven": "Cannot be plug and play: a step cannot read the output of another step. The step has to write its output to a file and pass it as `log`, which is a change to the host workflow.",
+    "proven": false,
+    "proof": []
   },
   {
     "group": "cross-cutting",
@@ -347,6 +529,13 @@
     "prior": "EnricoMi/publish-unit-test-result-action publishes the trace as a check annotation",
     "plug": "yes",
     "plug_note": "The failing test report is collected from its standard location.",
-    "issue": 26
+    "issue": 26,
+    "proven": true,
+    "proof": [
+      {
+        "kind": "fail",
+        "url": "https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463932"
+      }
+    ]
   }
 ]
