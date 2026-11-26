@@ -4,5 +4,7 @@ plugins {
 }
 
 repositories {
+    // Maven Central often answers hosted runners with "429 Too Many Requests", so its Google mirror is asked first.
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
     mavenCentral()
 }
