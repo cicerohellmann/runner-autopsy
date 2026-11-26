@@ -4,259 +4,349 @@
     "title": "Native abort (glibc heap corruption, abort() in native code)",
     "shows": "Exit 134, SIGABRT. The JVM writes no hs_err log.",
     "capture": "Backtrace read from the core dump, core info, the test that was running.",
-    "prove": "abort",
+    "prove": [
+      "abort"
+    ],
     "prior": "senzing-factory/github-action-core-dumps, itamarst/gha-upload-cores",
     "plug": "yes",
-    "plug_note": "Core backtrace and the running test, with no settings."
+    "plug_note": "Core backtrace and the running test, with no settings.",
+    "issue": 1
   },
   {
     "group": "test-jvm",
     "title": "Invalid memory access (SIGSEGV, SIGBUS)",
     "shows": "Exit 134 after the JVM handled the signal.",
     "capture": "hs_err log, backtrace from the core, the test that was running.",
-    "prove": "segv",
+    "prove": [
+      "segv"
+    ],
     "prior": "camunda/camunda pull request 67575",
     "plug": "yes",
-    "plug_note": "Crash log and core backtrace, with no settings."
+    "plug_note": "Crash log and core backtrace, with no settings.",
+    "issue": 2
   },
   {
     "group": "test-jvm",
     "title": "Illegal instruction or arithmetic fault (SIGILL, SIGFPE)",
     "shows": "Exit 134 after the JVM handled the signal.",
     "capture": "hs_err log, backtrace from the core.",
-    "prove": "",
+    "prove": [
+      "sigill",
+      "sigfpe"
+    ],
     "prior": "Same pattern as SIGSEGV",
     "plug": "yes",
-    "plug_note": "Same mechanism as invalid memory access."
+    "plug_note": "Same mechanism as invalid memory access.",
+    "issue": 3
   },
   {
     "group": "test-jvm",
     "title": "Internal JVM error (HotSpot assertion, GC failure)",
     "shows": "Exit 134.",
     "capture": "hs_err log.",
-    "prove": "",
+    "prove": [
+      "internal"
+    ],
     "prior": "OpenJDK test/failure_handler (JEP 279)",
     "plug": "yes",
-    "plug_note": "The JVM writes the crash log to our folder by itself."
+    "plug_note": "The JVM writes the crash log to our folder by itself.",
+    "issue": 4,
+    "limits": "A failure inside the garbage collector is not forced; it takes the same path as the forced internal error."
   },
   {
     "group": "test-jvm",
     "title": "Crash inside the JIT compiler",
     "shows": "Exit 134.",
     "capture": "hs_err and replay logs.",
-    "prove": "",
+    "prove": [],
     "prior": "None found. May not be possible to force.",
     "plug": "yes",
-    "plug_note": "Crash and replay logs go to our folder by themselves."
+    "plug_note": "Crash and replay logs go to our folder by themselves.",
+    "issue": 5,
+    "unproven": "Cannot be forced on demand: no JVM setting makes the compiler thread crash, and a signal sent from outside lands on another thread. The crash and replay logs take the same path as the internal JVM error, which is proven."
   },
   {
     "group": "test-jvm",
     "title": "Native stack overflow",
     "shows": "Usually SIGSEGV.",
-    "capture": "hs_err log.",
-    "prove": "",
+    "capture": "Backtrace read from the core dump, the test that was running. The JVM writes no hs_err log: its signal handler has no stack left.",
+    "prove": [
+      "native-stack"
+    ],
     "prior": "Same pattern as SIGSEGV",
     "plug": "yes",
-    "plug_note": "Same mechanism as invalid memory access."
+    "plug_note": "Core backtrace and the running test, with no settings.",
+    "issue": 6
   },
   {
     "group": "test-jvm",
     "title": "Native memory exhausted (malloc or mmap fails)",
     "shows": "The JVM aborts with an insufficient memory message.",
     "capture": "hs_err log, memory of the runner over time.",
-    "prove": "",
+    "prove": [
+      "native-oom"
+    ],
     "prior": "Same pattern as SIGSEGV",
     "plug": "yes",
-    "plug_note": "Crash log plus memory samples of the runner."
+    "plug_note": "Crash log plus memory samples of the runner.",
+    "issue": 7,
+    "limits": "Forced with a limit on native allocations inside the JVM. A failing mmap of the whole machine is not forced."
   },
   {
     "group": "test-jvm",
     "title": "Java heap exhausted",
     "shows": "OutOfMemoryError, reported as an ordinary failed test.",
-    "capture": "Failing test result, compressed heap dump when heap-dumps is on.",
-    "prove": "heap-oom",
+    "capture": "The test that was running, and the end of the Gradle daemon log, which names the error; a compressed heap dump when heap-dumps is on. There is no test report when the test process can no longer write one.",
+    "prove": [
+      "heap-oom"
+    ],
     "prior": "None found",
     "plug": "setting",
-    "plug_note": "The failing test report needs nothing. The heap dump needs `heap-dumps: true`, because it is large and can contain secrets."
+    "plug_note": "The running test and the daemon log need nothing. The heap dump needs `heap-dumps: true`, because it is large and can contain secrets.",
+    "issue": 8
   },
   {
     "group": "test-jvm",
     "title": "Metaspace or thread limit exhausted",
     "shows": "OutOfMemoryError variants.",
-    "capture": "Failing test result, thread and memory counts of the runner.",
-    "prove": "",
+    "capture": "The test that was running, and the end of the Gradle daemon log, which names the error. There is no test report: the test process can no longer write one.",
+    "prove": [
+      "metaspace-oom"
+    ],
     "prior": "None found",
     "plug": "yes",
-    "plug_note": "Failing test report plus thread and memory counts of the runner."
+    "plug_note": "The running test and the end of the Gradle daemon log.",
+    "issue": 9,
+    "limits": "The thread limit is not forced."
   },
   {
     "group": "test-jvm",
     "title": "Killed by the kernel for memory (OOM killer)",
     "shows": "Exit 137, SIGKILL. Nothing is written by the process.",
     "capture": "Kernel log, memory of the runner over time, the test that was running.",
-    "prove": "kill",
+    "prove": [
+      "oom-kill",
+      "kill"
+    ],
     "prior": "step-security/workflow-telemetry-action, Garbee/runner-resource-usage for the memory part",
     "plug": "yes",
-    "plug_note": "Kernel log, memory samples and the running test. The process itself leaves nothing."
+    "plug_note": "Kernel log, memory samples and the running test. The process itself leaves nothing.",
+    "issue": 10,
+    "limits": "The kernel kill is forced on a small process inside a memory-limited scope, so that the runner survives. For a JVM, only the kill signal is forced, not the memory shortage."
   },
   {
     "group": "test-jvm",
     "title": "Killed by a userspace out-of-memory daemon",
     "shows": "Exit 137 or 143.",
     "capture": "System journal.",
-    "prove": "",
+    "prove": [],
     "prior": "None found",
     "plug": "yes",
-    "plug_note": "Read from the system journal."
+    "plug_note": "Read from the system journal.",
+    "issue": 11,
+    "unproven": "Cannot be forced on a GitHub-hosted runner: neither systemd-oomd nor earlyoom is running there (checked in the Prove workflow, step \"Runner facts\"). The system journal is collected, which is where such a kill would be logged."
   },
   {
     "group": "test-jvm",
     "title": "JVM exits by itself (System.exit, Runtime.halt)",
     "shows": "Any other exit value.",
     "capture": "The test that was running.",
-    "prove": "exit, halt",
+    "prove": [
+      "halt",
+      "exit"
+    ],
     "prior": "None found",
     "plug": "yes",
-    "plug_note": "The running test names the culprit. Gradle only."
+    "plug_note": "The running test names the culprit. Gradle only.",
+    "issue": 12
   },
   {
     "group": "test-jvm",
     "title": "Hang or deadlock",
     "shows": "The step or job runs into its time limit.",
     "capture": "Thread dumps of all JVMs taken before the limit, the test that was running.",
-    "prove": "hang",
+    "prove": [
+      "hang"
+    ],
     "prior": "Apache Kafka CI (mumrah.substack.com/p/build-timeouts)",
     "plug": "setting",
-    "plug_note": "Needs `hang-dump-after-minutes`, because only the user knows how long the job should take."
+    "plug_note": "Needs `hang-dump-after-minutes`, because only the user knows how long the job should take.",
+    "issue": 13
   },
   {
     "group": "other-process",
     "title": "Gradle daemon crashes or disappears",
     "shows": "Gradle build daemon disappeared unexpectedly.",
     "capture": "hs_err log of the daemon, end of the daemon log.",
-    "prove": "",
+    "prove": [
+      "gradle-daemon"
+    ],
     "prior": "None found",
     "plug": "yes",
-    "plug_note": "The daemon inherits the crash-log folder; the end of its log is collected."
+    "plug_note": "The daemon inherits the crash-log folder; the end of its log is collected.",
+    "issue": 14
   },
   {
     "group": "other-process",
     "title": "Kotlin compile daemon crashes",
     "shows": "Compilation fails or falls back to in-process.",
     "capture": "hs_err log, end of the daemon log.",
-    "prove": "",
+    "prove": [
+      "kotlin-daemon"
+    ],
     "prior": "None found",
     "plug": "yes",
-    "plug_note": "Same as the Gradle daemon."
+    "plug_note": "Same as the Gradle daemon.",
+    "issue": 15
   },
   {
     "group": "other-process",
     "title": "Gradle worker crashes (lint, KSP, other tooling)",
     "shows": "Worker process finished with a non-zero exit value.",
-    "capture": "hs_err log or core backtrace of the worker.",
-    "prove": "",
+    "capture": "hs_err log and core backtrace of the worker.",
+    "prove": [
+      "gradle-worker"
+    ],
     "prior": "None found",
     "plug": "yes",
-    "plug_note": "Workers inherit the crash-log folder and the core handler."
+    "plug_note": "Workers write their crash log to their own folder in the Gradle user home, where it is found; the core handler catches them like any process.",
+    "issue": 16
   },
   {
     "group": "other-process",
     "title": "Non-Java tool crashes",
     "shows": "A native program dies with a signal.",
     "capture": "Backtrace read from its core dump, core info.",
-    "prove": "native-tool",
+    "prove": [
+      "native-tool"
+    ],
     "prior": "senzing-factory/github-action-core-dumps",
     "plug": "yes",
-    "plug_note": "The core handler catches every process on the machine, not only JVMs."
+    "plug_note": "The core handler catches every process on the machine, not only JVMs.",
+    "issue": 17
   },
   {
     "group": "machine",
     "title": "Disk full",
     "shows": "No space left on device.",
     "capture": "Disk usage over time and at the failure.",
-    "prove": "",
+    "prove": [
+      "disk-full"
+    ],
     "prior": "Garbee/runner-resource-usage",
     "plug": "yes",
-    "plug_note": "Disk usage is sampled over time and recorded at the failure."
+    "plug_note": "Disk usage is sampled over time and recorded at the failure.",
+    "issue": 18,
+    "limits": "Forced on a small extra file system. Filling the disk of the runner itself is not forced, because the collection then has nowhere to write."
   },
   {
     "group": "machine",
     "title": "Out of file handles, processes or threads",
     "shows": "Too many open files, unable to create native thread.",
     "capture": "Limits and system-wide counts at the failure.",
-    "prove": "",
+    "prove": [
+      "fd-exhausted"
+    ],
     "prior": "None found",
     "plug": "yes",
-    "plug_note": "Limits and system-wide counts are recorded at the failure."
+    "plug_note": "Limits and system-wide counts are recorded at the failure.",
+    "issue": 19,
+    "limits": "Forced for file handles of one process. Process and thread limits are not forced."
   },
   {
     "group": "machine",
     "title": "Job hits its time limit or is cancelled",
     "shows": "The job is cancelled; later steps may not run.",
-    "capture": "Whatever was collected before the limit; thread dumps from the watchdog.",
-    "prove": "",
+    "capture": "Thread dumps from the watchdog and the test that was running.",
+    "prove": [
+      "time-limit"
+    ],
     "prior": "Apache Kafka CI (mumrah.substack.com/p/build-timeouts)",
     "plug": "setting",
-    "plug_note": "Thread dumps need `hang-dump-after-minutes`, and `collect` must run with `if: always()`. Whether GitHub still runs it after a time limit is unproven."
+    "plug_note": "Thread dumps need `hang-dump-after-minutes`, and `collect` must run with `if: always()`.",
+    "issue": 20,
+    "limits": "Proven for the time limit of a job. A cancellation by a user is not forced."
   },
   {
     "group": "machine",
     "title": "Runner lost (VM shut down, agent dies, network drops)",
     "shows": "The runner has received a shutdown signal, or lost communication with the server.",
     "capture": "Nothing today: no step can upload. Evidence has to leave the machine while the job runs.",
-    "prove": "",
+    "prove": [],
     "prior": "None found",
     "plug": "no",
-    "plug_note": "No step runs after the runner is gone. Evidence would have to be sent to storage during the job, which needs a destination and credentials."
+    "plug_note": "No step runs after the runner is gone. Evidence would have to be sent to storage during the job, which needs a destination and credentials.",
+    "issue": 21,
+    "unproven": "Cannot be forced without losing the proof with it, and cannot be plug and play: no step runs after the runner is gone, so evidence would have to be sent to storage during the job, which needs a destination and credentials."
   },
   {
     "group": "machine",
     "title": "Network or dependency download failure",
     "shows": "Build fails while resolving or downloading.",
-    "capture": "Console output.",
-    "prove": "",
+    "capture": "End of the Gradle daemon log, which names the download that failed.",
+    "prove": [
+      "download-failure"
+    ],
     "prior": "Not searched yet",
-    "plug": "no",
-    "plug_note": "The evidence is in the console output of the failed step, which another step cannot read."
+    "plug": "yes",
+    "plug_note": "The end of the Gradle daemon log is collected. Gradle only.",
+    "issue": 22,
+    "limits": "Gradle only. For other tools the evidence is in the console output of the failed step."
   },
   {
     "group": "cross-cutting",
     "title": "Which test was running when the JVM died",
     "shows": "Gradle reports the test of a dead JVM as finished.",
     "capture": "tests-running-at-crash.txt from the Gradle init script. Maven and other build tools are not covered.",
-    "prove": "abort, kill, halt, exit",
+    "prove": [
+      "abort",
+      "segv",
+      "kill",
+      "halt",
+      "exit",
+      "hang"
+    ],
     "prior": "None found",
     "plug": "yes",
-    "plug_note": "Gradle only. Other build tools each need their own hook."
+    "plug_note": "Gradle only. Other build tools each need their own hook.",
+    "issue": 23,
+    "limits": "Gradle only. A JVM that dies within a moment of a test starting is blamed on the test before it, because Gradle learns about a started test with a small delay."
   },
   {
     "group": "cross-cutting",
     "title": "Recognise the same crash across runs",
     "shows": "Each artifact stands alone.",
     "capture": "A stable signature per crash, so recurring crashes can be counted.",
-    "prove": "",
+    "prove": [],
     "prior": "CASR (casr-core), ClickHouse CI trace similarity",
     "plug": "no",
-    "plug_note": "Needs somewhere to remember earlier crashes between runs."
+    "plug_note": "Needs somewhere to remember earlier crashes between runs.",
+    "issue": 24,
+    "unproven": "Not implemented, and cannot be plug and play: it needs somewhere to remember earlier crashes between runs."
   },
   {
     "group": "cross-cutting",
     "title": "Console output of the failed step without changing the step",
     "shows": "The collect action only gets the log if the step tees it to a file.",
     "capture": "console-output.log and summary.txt.",
-    "prove": "",
+    "prove": [],
     "prior": "None found",
     "plug": "no",
-    "plug_note": "The step has to write its output to a file and pass it as `log`."
+    "plug_note": "The step has to write its output to a file and pass it as `log`.",
+    "issue": 25,
+    "unproven": "Cannot be plug and play: a step cannot read the output of another step. The step has to write its output to a file and pass it as `log`, which is a change to the host workflow."
   },
   {
     "group": "cross-cutting",
     "title": "Ordinary failing test, including flaky exceptions thrown inside a test framework",
     "shows": "The test task fails; the console shows only the first line of the exception.",
     "capture": "The JUnit report of the failing test, with the full stack trace and cause.",
-    "prove": "fail",
+    "prove": [
+      "fail"
+    ],
     "prior": "EnricoMi/publish-unit-test-result-action publishes the trace as a check annotation",
     "plug": "yes",
-    "plug_note": "The failing test report is collected from its standard location."
+    "plug_note": "The failing test report is collected from its standard location.",
+    "issue": 26
   }
 ]

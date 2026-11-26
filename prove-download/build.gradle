@@ -1,0 +1,12 @@
+// Only here to make a dependency download fail: the repository is a port on which nothing listens.
+plugins {
+    id 'java'
+}
+
+repositories {
+    maven { url = 'https://localhost:9/maven' }
+}
+
+dependencies {
+    implementation 'example:missing:1.0'
+}

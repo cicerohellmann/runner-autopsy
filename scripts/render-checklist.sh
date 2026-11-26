@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Renders COVERAGE.md from issues/crash-kinds.json, the single list of what this project has to catch. Needs jq.
-# Tick a box by setting "proven": true on the entry once its Prove entry is green, then run this again.
+# Boxes are ticked by scripts/record-proof.sh from the result of a Prove run, never by hand.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 {
   echo "# Coverage checklist"
   echo
-  echo "Every kind of failure this project has to catch. A box is ticked only when the Prove workflow forces that failure on a real runner and finds the expected files in the artifact."
+  echo "Every kind of failure this project has to catch. A box is ticked only when the Prove workflow forced that failure on a GitHub-hosted runner and found the expected files in the artifact. Each ticked box links to the jobs that proved it."
   echo
   echo "Generated from \`issues/crash-kinds.json\` by \`scripts/render-checklist.sh\`. Edit the JSON, not this file."
   echo
@@ -15,11 +15,13 @@ cd "$(dirname "$0")/.."
     echo "## ${group#*:}"
     echo
     jq -r --arg g "${group%%:*}" '.[] | select(.group==$g) |
-      "- [\(if .proven==true then "x" else " " end)] **\(.title)**\n" +
+      "- [\(if .proven==true then "x" else " " end)] **\(.title)** ([#\(.issue)](https://github.com/cicerohellmann/runner-autopsy/issues/\(.issue)))\n" +
       "  - Shows up as: \(.shows)\n" +
-      "  - Artifact should contain: \(.capture)\n" +
-      "  - Prove entry: \(if .prove=="" then "none yet, has to be written" else "`\(.prove)`" end)\n" +
-      "  - Prior art: \(.prior)"' issues/crash-kinds.json
+      "  - Artifact contains: \(.capture)\n" +
+      (if .proven==true then "  - Proven by: " + ([.proof[] | "[`\(.kind)`](\(.url))"] | join(", "))
+       elif (.prove|length) > 0 then "  - Not proven yet: " + ([.prove[] | "`\(.)`"] | join(", ")) + " must be green"
+       else "  - Not proven: \(.unproven)" end) +
+      (if .limits then "\n  - Not covered: \(.limits)" else "" end)' issues/crash-kinds.json
     echo
   done
 } > COVERAGE.md
@@ -31,7 +33,7 @@ echo "wrote COVERAGE.md"
   echo
   echo "Plug and play means: add \`setup\` before and \`collect\` after the steps that can crash, and change nothing else in the repository. On a GitHub-hosted Linux runner with \`sudo\`, outside container jobs."
   echo
-  echo "This is the design, not a result: see [COVERAGE.md](COVERAGE.md) for what has been proven on a real runner."
+  echo "See [COVERAGE.md](COVERAGE.md) for what has been proven on a real runner, with links to the runs."
   echo
   echo "Generated from \`issues/crash-kinds.json\` by \`scripts/render-checklist.sh\`."
   echo

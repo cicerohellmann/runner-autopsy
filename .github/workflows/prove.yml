@@ -8,8 +8,34 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Maven Central limits requests from the shared addresses of hosted runners, so the dependencies of the crash
+  # project are downloaded once and handed to the other jobs through the cache.
+  dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: prove-dependencies-${{ hashFiles('prove/build.gradle') }}
+      - name: Download dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: prove
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            gradle testClasses --no-daemon --console=plain -q && exit 0
+            sleep $((attempt * 30))
+          done
+          exit 1
+
   prove:
     name: ${{ matrix.kind }}
+    needs: dependencies
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -46,8 +72,10 @@ jobs:
           - kind: exit
             expect: tests-running-at-crash.txt
             grep: tests-running-at-crash.txt::started crash.CrashTest.exit\(\)
+          # Like metaspace: the test process cannot report the failure any more, so Gradle writes no test report.
           - kind: heap-oom
-            expect: prove__TEST-*.xml *.hprof.gz
+            expect: "*.hprof.gz tests-running-at-crash.txt gradle-daemon-*.log"
+            grep: gradle-daemon-*.log::OutOfMemoryError. Java heap space
           # The test process cannot report the failure any more, so there is no test report: the Gradle daemon log names it.
           - kind: metaspace-oom
             expect: tests-running-at-crash.txt gradle-daemon-*.log
@@ -94,6 +122,11 @@ jobs:
               sleep 15
               exit 1
             expect: hs_err_pid*.log native-backtrace-pid*.txt
+          - kind: download-failure
+            dir: prove-download
+            run: gradle compileJava --console=plain
+            expect: gradle-daemon-*.log
+            grep: gradle-daemon-*.log::Could not (GET|resolve)
     steps:
       - uses: actions/checkout@v4
 
@@ -113,17 +146,11 @@ jobs:
           gcc -shared -fPIC -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -o "$RUNNER_TEMP/libcrash.so" prove/native/crash.c
           echo "CRASH_LIB=$RUNNER_TEMP/libcrash.so" >> "$GITHUB_ENV"
 
-      # Maven Central limits requests from the shared addresses of hosted runners, so download before the proof starts.
-      # Without a daemon: a daemon started here would be reused later, without the settings of the setup step.
-      - name: Download dependencies
+      - uses: actions/cache/restore@v4
         if: ${{ !matrix.dir }}
-        working-directory: prove
-        run: |
-          for attempt in 1 2 3 4 5; do
-            gradle testClasses --no-daemon --console=plain -q && exit 0
-            sleep $((attempt * 30))
-          done
-          exit 1
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: prove-dependencies-${{ hashFiles('prove/build.gradle') }}
 
       - name: Runner facts
         run: |
