@@ -32,6 +32,39 @@ Use `if: always()` instead of `if: failure()` if the job can run into its time l
 
 To get one artifact per failing step, call `collect` after each of them with a different `name`. Each call only collects what was written since the previous one.
 
+## What you get for each kind of failure
+
+<!-- outcomes:start -->
+| Kind of failure | What the artifact gives you | Proven |
+|---|---|---|
+| Native abort (glibc heap corruption, abort() in native code) | Backtrace read from the core dump, core info, the test that was running. | [`abort`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463979) |
+| Invalid memory access (SIGSEGV, SIGBUS) | hs_err log, backtrace from the core, the test that was running. | [`segv`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463984) |
+| Illegal instruction or arithmetic fault (SIGILL, SIGFPE) | hs_err log, backtrace from the core. | [`sigill`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464020) [`sigfpe`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464031) |
+| Internal JVM error (HotSpot assertion, GC failure) | hs_err log. | [`internal`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464322) |
+| Crash inside the JIT compiler | hs_err and replay logs. | no ([#5](https://github.com/cicerohellmann/runner-autopsy/issues/5)) |
+| Native stack overflow | Backtrace read from the core dump, the test that was running. The JVM writes no hs_err log: its signal handler has no stack left. | [`native-stack`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464055) |
+| Native memory exhausted (malloc or mmap fails) | hs_err log, memory of the runner over time. | [`native-oom`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464150) |
+| Java heap exhausted | The test that was running, and the end of the Gradle daemon log, which names the error; a compressed heap dump when heap-dumps is on. There is no test report when the test process can no longer write one. | [`heap-oom`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464133) |
+| Metaspace or thread limit exhausted | The test that was running, and the end of the Gradle daemon log, which names the error. There is no test report: the test process can no longer write one. | [`metaspace-oom`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464043) |
+| Killed by the kernel for memory (OOM killer) | Kernel log, memory of the runner over time, the test that was running. | [`oom-kill`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464201) [`kill`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463988) |
+| Killed by a userspace out-of-memory daemon | System journal. | no ([#11](https://github.com/cicerohellmann/runner-autopsy/issues/11)) |
+| JVM exits by itself (System.exit, Runtime.halt) | The test that was running. | [`halt`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463970) [`exit`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464080) |
+| Hang or deadlock | Thread dumps of all JVMs taken before the limit, the test that was running. | [`hang`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464087) |
+| Gradle daemon crashes or disappears | hs_err log of the daemon, end of the daemon log. | [`gradle-daemon`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925466109) |
+| Kotlin compile daemon crashes | hs_err log, end of the daemon log. | [`kotlin-daemon`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925466390) |
+| Gradle worker crashes (lint, KSP, other tooling) | hs_err log and core backtrace of the worker. | [`gradle-worker`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925466440) |
+| Non-Java tool crashes | Backtrace read from its core dump, core info. | [`native-tool`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464056) |
+| Disk full | Disk usage over time and at the failure. | [`disk-full`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463958) |
+| Out of file handles, processes or threads | Limits and system-wide counts at the failure. | [`fd-exhausted`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464116) |
+| Job hits its time limit or is cancelled | Thread dumps from the watchdog and the test that was running. | [`time-limit`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505398/job/139929591381) |
+| Runner lost (VM shut down, agent dies, network drops) | Nothing today: no step can upload. Evidence has to leave the machine while the job runs. | no ([#21](https://github.com/cicerohellmann/runner-autopsy/issues/21)) |
+| Network or dependency download failure | End of the Gradle daemon log, which names the download that failed. | [`download-failure`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925466382) |
+| Which test was running when the JVM died | tests-running-at-crash.txt from the Gradle init script. Maven and other build tools are not covered. | [`abort`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463979) [`segv`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463984) [`kill`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463988) [`halt`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463970) [`exit`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464080) [`hang`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925464087) |
+| Recognise the same crash across runs | A stable signature per crash, so recurring crashes can be counted. | no ([#24](https://github.com/cicerohellmann/runner-autopsy/issues/24)) |
+| Console output of the failed step without changing the step | console-output.log and summary.txt. | no ([#25](https://github.com/cicerohellmann/runner-autopsy/issues/25)) |
+| Ordinary failing test, including flaky exceptions thrown inside a test framework | The JUnit report of the failing test, with the full stack trace and cause. | [`fail`](https://github.com/cicerohellmann/runner-autopsy/actions/runs/45824505683/job/139925463932) |
+<!-- outcomes:end -->
+
 ## What ends up in the artifact
 
 | File | From |

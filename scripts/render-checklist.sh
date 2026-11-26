@@ -48,3 +48,17 @@ echo "wrote COVERAGE.md"
   done
 } > PLUG-AND-PLAY.md
 echo "wrote PLUG-AND-PLAY.md"
+
+# The outcome table in the README, between its two markers.
+table="$(mktemp)"
+{
+  echo "| Kind of failure | What the artifact gives you | Proven |"
+  echo "|---|---|---|"
+  jq -r '.[] | "| \(.title) | \(.capture) | \(if .proven == true then ([.proof[] | "[`\(.kind)`](\(.url))"] | join(" ")) else "no ([#\(.issue)](https://github.com/cicerohellmann/runner-autopsy/issues/\(.issue)))" end) |"' issues/crash-kinds.json
+} > "$table"
+awk -v table="$table" '
+  /<!-- outcomes:start -->/ { print; while ((getline line < table) > 0) print line; skip = 1; next }
+  /<!-- outcomes:end -->/ { skip = 0 }
+  !skip' README.md > README.md.new
+mv README.md.new README.md
+echo "updated the outcome table in README.md"
